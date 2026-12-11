@@ -1,0 +1,4 @@
+# Scripts que rodam em Linux (imagem Docker, Postgres e CI) precisam de LF mesmo em checkout no Windows.
+# Com core.autocrlf=true eles viriam com CRLF e o build quebra com "./mvnw: not found".
+mvnw  text eol=lf
+*.sh  text eol=lf

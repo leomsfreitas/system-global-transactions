@@ -6,7 +6,7 @@ AMBIENTE ?= dev
 URL ?= http://host.docker.internal:8080
 CHAVE ?= chave-local-de-exemplo
 
-.PHONY: help up down logs ps test verify lint lint-spec lint-java lint-infra lint-actions fmt \
+.PHONY: help up down demo logs ps test verify lint lint-spec lint-java lint-infra lint-actions fmt \
         load-test stress-test soak-test seguranca gitleaks trivy checkov zap plan seed
 
 help: ## Lista os comandos
@@ -20,8 +20,13 @@ up: .env ## Sobe postgres, redis, wiremock, migracao, seed, api e worker
 	docker compose up -d worker
 	@echo "API em http://localhost:8080 (Swagger UI: /swagger-ui/index.html). Chave local: $(CHAVE)"
 
-down: ## Derruba o ambiente e apaga os volumes
+down: ## Derruba o ambiente (e a demo, se estiver no ar) e apaga os volumes
+	docker compose -f demo/docker-compose.yml down --remove-orphans
 	docker compose down -v --remove-orphans
+
+demo: .env ## Sobe a pagina de demonstracao em http://localhost:8090 (requer make up)
+	docker compose -f demo/docker-compose.yml up -d
+	@echo "Demo em http://localhost:8090"
 
 logs: ## Acompanha os logs da api e do worker
 	docker compose logs -f api worker

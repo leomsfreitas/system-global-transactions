@@ -1,0 +1,43 @@
+# Pagina de demonstracao da API: chama cada rota e mostra a resposta (make demo).
+# Requer a stack principal no ar (make up). Ao subir, tambem grava na base os indicadores de
+# dados/indicadores-pesquisa.sql (idempotente) e limpa o cache de indicadores da API.
+# Subir:    make demo   (ou docker compose -f demo/docker-compose.yml up -d)
+# Abrir:    http://localhost:8090
+# Derrubar: make down derruba a demo junto (ou docker compose -f demo/docker-compose.yml down)
+name: transacoes-demo
+
+services:
+  demo:
+    image: nginx:1.30.8-alpine
+    ports: ["8090:80"]
+    volumes:
+      - ./pagina:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [transacoes]
+    restart: unless-stopped
+
+  # Tarefa unica: grava os indicadores completados por pesquisa manual (idempotente).
+  dados:
+    image: postgres:17.10-alpine
+    env_file:
+      - path: ../.env
+        required: false   # o make down le este arquivo mesmo sem .env; para subir, o make up/demo cria o .env
+    volumes:
+      - ./dados:/dados:ro
+    command: ["sh", "-c", "PGPASSWORD=\"$$DB_SENHA_OWNER\" psql -v ON_ERROR_STOP=1 -q -h postgres -U transacoes_owner -d transacoes -f /dados/indicadores-pesquisa.sql"]
+    networks: [transacoes]
+    restart: "no"
+
+  # Tarefa unica: limpa o cache de indicadores da API para os valores novos aparecerem na hora.
+  cache:
+    image: redis:7.4.11-alpine
+    command: ["sh", "-c", "redis-cli -h redis --scan --pattern 'indicadores:*' | xargs -r redis-cli -h redis del"]
+    depends_on:
+      dados: { condition: service_completed_successfully }
+    networks: [transacoes]
+    restart: "no"
+
+networks:
+  transacoes:
+    external: true
+    name: transacoes_default

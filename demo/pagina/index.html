@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demonstração · API de transações com ajuste geopolítico</title>
+<style>
+:root {
+  color-scheme: light;
+  --plano: #f9f9f9; --sup: #ffffff; --sup2: #f3f3f4; --tinta: #191919; --tinta2: #666666;
+  --grade: #e7e7e7; --eixo: #c2c2c2; --borda: rgba(11,11,11,.10);
+  --s1: #257de0; --s1-forte: #1b64be; --s2: #f47230; --post: #6a4ce2; --desenf: #d2d2d2;
+  --bom: #0aac23; --aviso: #fbb315; --serio: #f18a59; --critico: #dc3c3d;
+  --j-chave: #191919; --j-str: #9a4a06; --j-num: #1b64be; --j-lit: #6a4ce2;
+  --sombra: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.05);
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --plano: #0b0b0b; --sup: #191919; --sup2: #232323; --tinta: #efefef; --tinta2: #9c9c9c;
+    --grade: #303030; --eixo: #474747; --borda: rgba(255,255,255,.10);
+    --s1: #338ced; --s1-forte: #6aabf1; --s2: #e76624; --post: #9887ef; --desenf: #474747;
+    --j-chave: #efefef; --j-str: #f0a868; --j-num: #6aabf1; --j-lit: #b4a7f5;
+    --sombra: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --plano: #0b0b0b; --sup: #191919; --sup2: #232323; --tinta: #efefef; --tinta2: #9c9c9c;
+  --grade: #303030; --eixo: #474747; --borda: rgba(255,255,255,.10);
+  --s1: #338ced; --s1-forte: #6aabf1; --s2: #e76624; --post: #9887ef; --desenf: #474747;
+  --j-chave: #efefef; --j-str: #f0a868; --j-num: #6aabf1; --j-lit: #b4a7f5;
+  --sombra: none;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--plano); color: var(--tinta);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px; line-height: 1.45;
+}
+button, input, select { font: inherit; }
+code, .mono { font-family: var(--mono); }
+
+/* ---------- topo ---------- */
+.topo {
+  position: sticky; top: 0; z-index: 20;
+  background: color-mix(in srgb, var(--sup) 88%, transparent); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--borda);
+}
+.topo-in { max-width: 1480px; margin: 0 auto; padding: 12px 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.marca { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+.logo {
+  width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+  background: var(--s1); color: #fff; font-size: 20px; font-weight: 700;
+}
+.marca b { display: block; font-size: 15px; }
+.marca span { font-size: 12px; color: var(--tinta2); }
+.saude { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--tinta2); }
+.saude i { width: 9px; height: 9px; border-radius: 50%; background: var(--eixo); }
+.saude.on i { background: var(--bom); box-shadow: 0 0 0 0 color-mix(in srgb, var(--bom) 60%, transparent); animation: pulso 2s infinite; }
+.saude.off i { background: var(--critico); }
+@keyframes pulso { 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.chave { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tinta2); }
+.chave input { width: 200px; font-family: var(--mono); font-size: 12.5px; }
+#progresso { height: 2px; width: 0; background: var(--s1); transition: width .4s ease; }
+
+/* ---------- controles ---------- */
+select, input[type="text"], input[type="number"], input[type="date"], .chave input {
+  color: var(--tinta); background: var(--sup2); border: 1px solid var(--borda);
+  border-radius: 10px; padding: 8px 10px; font-size: 14px; min-width: 0;
+}
+select:focus-visible, input:focus-visible, button:focus-visible, .grafico:focus-visible {
+  outline: 2px solid var(--s1); outline-offset: 2px;
+}
+.btn {
+  font-size: 14px; font-weight: 600; border-radius: 10px; padding: 8px 16px; cursor: pointer;
+  border: 1px solid var(--borda); background: var(--sup2); color: var(--tinta);
+  transition: transform .1s, filter .2s, background .2s;
+}
+.btn:hover { filter: brightness(.97); }
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .6; cursor: progress; }
+.btn.primario { background: var(--s1); color: #fff; border-color: transparent; }
+.btn.primario:hover { filter: brightness(1.08); }
+.btn.icone { padding: 8px 11px; }
+.btn.peq { padding: 5px 11px; font-size: 13px; }
+a.btn { text-decoration: none; display: inline-block; }
+
+/* ---------- layout ---------- */
+.pagina { max-width: 1480px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; }
+.coluna { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+@media (max-width: 1100px) { .pagina { grid-template-columns: 1fr; } .lateral { position: static !important; max-height: none !important; } }
+
+.intro { padding: 8px 2px 4px; }
+.intro h1 { font-size: 30px; line-height: 1.15; margin: 0 0 8px; letter-spacing: -.015em; }
+.intro p { margin: 0 0 14px; color: var(--tinta2); max-width: 820px; }
+.selos { display: flex; flex-wrap: wrap; gap: 8px; }
+.selo {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 4px 11px;
+  border-radius: 999px; background: var(--sup); border: 1px solid var(--borda); color: var(--tinta);
+}
+.selo.s { background: var(--sup2); border-color: transparent; }
+
+/* ---------- cartões ---------- */
+.cartao {
+  position: relative; overflow: hidden; scroll-margin-top: 96px;
+  background: var(--sup); border: 1px solid var(--borda); border-radius: 18px;
+  padding: 20px 22px; box-shadow: var(--sombra); transition: box-shadow .35s;
+}
+.cartao.destaque { box-shadow: 0 0 0 2px var(--s1), var(--sombra); }
+.cartao::before { content: ""; position: absolute; top: 0; left: 0; height: 3px; width: 0; background: var(--s1); }
+.cartao.rodando::before { animation: carrega 1.1s ease-in-out infinite; }
+@keyframes carrega { 0% { left: 0; width: 0; } 50% { left: 0; width: 70%; } 100% { left: 100%; width: 0; } }
+
+.cab { display: flex; gap: 14px; align-items: flex-start; }
+.n {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 13px; font-weight: 700; background: color-mix(in srgb, var(--s1) 14%, var(--sup)); color: var(--s1-forte);
+}
+.tit { flex: 1; min-width: 0; }
+.tit h2 { margin: 2px 0 4px; font-size: 18px; letter-spacing: -.01em; }
+.rota { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 13px; color: var(--tinta2); flex-wrap: wrap; }
+.rota code { word-break: break-all; }
+.metodo { font-family: var(--mono); font-size: 11px; font-weight: 700; color: #fff; background: var(--s1); padding: 2px 7px; border-radius: 6px; letter-spacing: .03em; }
+.metodo.post { background: var(--post); }
+.acoes { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.desc { margin: 10px 0 0; color: var(--tinta2); font-size: 14px; max-width: 860px; }
+
+.form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 16px 0 4px; }
+.campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--tinta2); }
+.campo.valor input { width: 140px; }
+.troca { align-self: flex-end; }
+.presets { display: flex; gap: 6px; align-items: center; }
+.presets button {
+  border: 1px solid var(--borda); background: var(--sup); color: var(--tinta); border-radius: 999px;
+  padding: 6px 12px; font-size: 13px; cursor: pointer;
+}
+.presets button.ativo { background: var(--tinta); color: var(--sup); border-color: transparent; }
+.interruptor { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; padding-bottom: 7px; }
+.interruptor input { position: absolute; opacity: 0; pointer-events: none; }
+.trilho { width: 40px; height: 22px; border-radius: 999px; background: var(--eixo); position: relative; transition: background .2s; flex: none; }
+.trilho::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.interruptor input:checked + .trilho { background: var(--s1); }
+.interruptor input:checked + .trilho::after { transform: translateX(18px); }
+.interruptor input:focus-visible + .trilho { outline: 2px solid var(--s1); outline-offset: 2px; }
+.corpo { margin: 10px 0 0; font-family: var(--mono); font-size: 12.5px; color: var(--tinta2); background: var(--sup2); border-radius: 10px; padding: 8px 12px; overflow-x: auto; white-space: nowrap; }
+
+.vis { margin-top: 16px; }
+.vazio {
+  display: block; color: var(--tinta2); font-size: 14px; border: 1px dashed var(--borda); border-radius: 14px;
+  text-align: center; padding: 42px 16px;
+}
+.erro-api {
+  display: flex; gap: 16px; align-items: center; padding: 16px 18px; border-radius: 14px;
+  background: color-mix(in srgb, var(--c, var(--serio)) 12%, var(--sup));
+  animation: sobe .35s both;
+}
+.erro-api .cod { font-size: 34px; font-weight: 700; letter-spacing: -.02em; }
+.erro-api .msg b { display: block; }
+.erro-api .msg span { color: var(--tinta2); font-size: 14px; }
+
+details.json { margin-top: 16px; border-top: 1px solid var(--grade); padding-top: 10px; }
+details.json summary { cursor: pointer; font-size: 13px; color: var(--tinta2); font-weight: 600; user-select: none; }
+details.json pre {
+  margin: 10px 0 0; background: var(--sup2); border-radius: 12px; padding: 14px 16px; font-family: var(--mono);
+  font-size: 12.5px; line-height: 1.55; max-height: 340px; overflow: auto; color: var(--tinta);
+}
+.jk { color: var(--j-chave); font-weight: 600; } .js { color: var(--j-str); } .jn { color: var(--j-num); } .jl { color: var(--j-lit); }
+
+/* pílula de status HTTP: o código vai em texto, a cor só reforça */
+.pill {
+  --c: var(--eixo);
+  display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  padding: 4px 11px; border-radius: 999px; background: color-mix(in srgb, var(--c) 15%, var(--sup)); color: var(--tinta);
+  animation: sobe .3s both;
+}
+.pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.ok { --c: var(--bom); } .aviso { --c: var(--aviso); } .serio { --c: var(--serio); } .critico { --c: var(--critico); }
+
+/* ---------- números ---------- */
+.rotulo { font-size: 13px; color: var(--tinta2); }
+.hero { font-size: 56px; font-weight: 650; letter-spacing: -.025em; line-height: 1.05; margin: 4px 0 2px; }
+.hero small { font-size: 22px; font-weight: 500; color: var(--tinta2); margin-left: 8px; letter-spacing: 0; }
+.equacao { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 16px; }
+.termo { background: var(--sup2); border-radius: 12px; padding: 9px 14px; display: flex; flex-direction: column; justify-content: center; animation: sobe .4s both; }
+.termo b { font-size: 18px; font-weight: 650; }
+.termo span { font-size: 12px; color: var(--tinta2); }
+.termo.final { background: color-mix(in srgb, var(--s1) 14%, var(--sup)); }
+.op { align-self: center; font-size: 20px; color: var(--tinta2); padding: 0 2px; }
+.nota { color: var(--tinta2); font-size: 14px; margin: 12px 0 0; }
+.nota b { color: var(--tinta); }
+
+.moedas { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+.moeda { display: flex; gap: 11px; align-items: center; padding: 11px 12px; border-radius: 14px; background: var(--sup2); animation: sobe .4s both; animation-delay: calc(var(--i) * 45ms); }
+.simb {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700;
+  background: color-mix(in srgb, var(--s1) 14%, var(--sup)); color: var(--s1-forte);
+}
+.simb.longo { font-size: 10.5px; letter-spacing: -.02em; }
+.moeda b { display: block; font-size: 15px; }
+.moeda span { font-size: 12px; color: var(--tinta2); display: block; line-height: 1.3; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.kpi { background: var(--sup2); border-radius: 14px; padding: 12px 14px; animation: sobe .4s both; animation-delay: calc(var(--i, 0) * 50ms); }
+.kpi span { display: block; font-size: 12px; color: var(--tinta2); }
+.kpi b { display: block; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+.kpi em { font-style: normal; font-size: 12px; color: var(--tinta2); }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.tile { background: var(--sup2); border-radius: 16px; padding: 16px 18px; animation: sobe .45s both; animation-delay: calc(var(--i) * 70ms); }
+.tile .val { font-size: 38px; font-weight: 650; letter-spacing: -.02em; line-height: 1.1; margin: 4px 0; }
+.tile .val small { font-size: 18px; color: var(--tinta2); font-weight: 500; margin-left: 3px; }
+.tile.sem .val { color: var(--tinta2); }
+
+/* ---------- gráfico ---------- */
+.grafico { position: relative; margin-top: 16px; outline: none; border-radius: 8px; }
+.grafico svg { display: block; width: 100%; overflow: visible; }
+.grafico text { fill: var(--tinta2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.grafico .rot-fim { fill: var(--tinta); font-size: 12px; font-weight: 600; }
+.titulo-graf { font-size: 14px; font-weight: 600; margin: 18px 0 0; }
+.titulo-graf span { font-weight: 400; color: var(--tinta2); }
+.dica {
+  position: absolute; pointer-events: none; z-index: 5; white-space: nowrap; opacity: 0; transition: opacity .12s;
+  background: var(--sup); border: 1px solid var(--borda); border-radius: 10px; padding: 8px 11px; font-size: 12px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.12); color: var(--tinta2);
+}
+.dica b { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--tinta); }
+.dica b::before { content: ""; width: 12px; height: 2px; background: var(--s1); border-radius: 2px; }
+
+/* ---------- risco geopolítico ---------- */
+.geo { display: grid; grid-template-columns: minmax(250px, 1fr) minmax(280px, 1.25fr); gap: 28px; align-items: start; }
+@media (max-width: 760px) { .geo { grid-template-columns: 1fr; } }
+.medidor { height: 12px; border-radius: 999px; background: color-mix(in srgb, var(--s1) 20%, var(--sup)); overflow: hidden; margin-top: 12px; }
+.medidor i { display: block; height: 100%; width: 0; background: var(--s1); border-radius: 999px; transition: width 1s cubic-bezier(.2,.8,.2,1); }
+.escala { display: flex; justify-content: space-between; font-size: 12px; color: var(--tinta2); margin-top: 6px; }
+.barras-tit { font-size: 14px; font-weight: 600; margin: 0 0 10px; }
+.barras-tit span { font-weight: 400; color: var(--tinta2); }
+.barras { display: flex; flex-direction: column; gap: 2px; }
+.barra {
+  display: grid; grid-template-columns: 118px 1fr; align-items: center; gap: 10px; width: 100%;
+  padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; cursor: pointer;
+}
+.barra:hover { background: var(--sup2); }
+.barra .nome { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.barra.sel .nome { font-weight: 700; }
+.barra .trilha { display: flex; align-items: center; height: 20px; }
+.barra .preench { height: 18px; width: 0; background: var(--desenf); border-radius: 0 4px 4px 0; transition: width .9s cubic-bezier(.2,.8,.2,1), background .25s; }
+.barra.sel .preench { background: var(--s1); }
+.barra .v { font-size: 12px; font-variant-numeric: tabular-nums; margin-left: 7px; color: var(--tinta); }
+
+/* ---------- como o fator é calculado ---------- */
+.conta { margin-top: 24px; border-top: 1px solid var(--grade); padding-top: 18px; }
+.conta h3 { margin: 0 0 2px; font-size: 17px; letter-spacing: -.01em; }
+.conta .sub { margin: 0 0 14px; color: var(--tinta2); font-size: 13.5px; }
+.passos { display: flex; flex-direction: column; gap: 10px; }
+.passo {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 14px; align-items: center;
+  background: var(--sup2); border-radius: 14px; padding: 13px 16px; animation: sobe .4s both; animation-delay: calc(var(--i) * 90ms);
+}
+.passo .np { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--sup); border: 1px solid var(--borda); }
+.passo .t { display: block; font-size: 14.5px; font-weight: 650; }
+.passo .ex { display: block; font-size: 13px; color: var(--tinta2); margin-top: 1px; }
+.passo code { display: inline-block; margin-top: 6px; font-size: 12.5px; color: var(--tinta); background: var(--sup); border-radius: 8px; padding: 3px 9px; }
+.passo .res { font-size: 26px; font-weight: 650; text-align: right; min-width: 96px; letter-spacing: -.01em; }
+.passo .res small { display: block; font-size: 11.5px; font-weight: 400; color: var(--tinta2); letter-spacing: 0; }
+.regua { position: relative; height: 12px; margin-top: 10px; max-width: 380px; }
+.regua::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 2px; background: var(--eixo); border-radius: 2px; }
+.regua::after { content: ""; position: absolute; left: 50%; top: 1px; width: 1px; height: 10px; background: var(--eixo); }
+.regua i { position: absolute; top: 0; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--s1); box-shadow: 0 0 0 2px var(--sup2); z-index: 1; transition: left .7s cubic-bezier(.2,.8,.2,1); }
+.regua-rot { display: flex; justify-content: space-between; max-width: 380px; font-size: 11px; color: var(--tinta2); margin-top: 3px; }
+.compo { display: flex; height: 10px; max-width: 380px; border-radius: 999px; background: var(--grade); overflow: hidden; margin-top: 10px; }
+.compo i { display: block; height: 100%; width: 0; transition: width .8s cubic-bezier(.2,.8,.2,1); }
+.compo i + i { box-shadow: -2px 0 0 var(--sup2); }
+.leg-c { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--tinta2); margin-top: 6px; }
+.leg-c span { display: inline-flex; align-items: center; gap: 6px; }
+.leg-c i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.leg-c b { color: var(--tinta); font-variant-numeric: tabular-nums; }
+.confere-api { margin-top: 12px; padding: 12px 16px; border-radius: 14px; font-size: 14px; background: color-mix(in srgb, var(--c) 13%, var(--sup)); animation: sobe .4s both; }
+.confere-api b { color: var(--tinta); }
+.simula { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 18px; align-items: end; }
+.simula label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--tinta2); }
+.simula label span { display: flex; justify-content: space-between; }
+.simula output { font-weight: 650; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.simula input[type="range"] { width: 100%; accent-color: var(--s1); }
+.simula-res { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 12px; }
+.simula-res .kpi { animation: none; }
+details.porque { margin-top: 16px; background: var(--sup2); border-radius: 14px; padding: 12px 16px; }
+details.porque summary { cursor: pointer; font-weight: 650; font-size: 14.5px; }
+details.porque ul { margin: 10px 0 2px; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; font-size: 14px; color: var(--tinta2); }
+details.porque li b { color: var(--tinta); }
+table.membros { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin-bottom: 12px; }
+table.membros th { text-align: right; font-weight: 600; color: var(--tinta2); font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--eixo); }
+table.membros td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--grade); }
+table.membros th:first-child, table.membros td:first-child { text-align: left; }
+table.membros tfoot td { font-weight: 700; border-bottom: 0; }
+
+/* ---------- segurança ---------- */
+.subtit { font-size: 15px; font-weight: 650; margin: 22px 0 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.subtit span { font-weight: 400; color: var(--tinta2); font-size: 13px; }
+.cenarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+.cenario { background: var(--sup2); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 7px; }
+.cenario .t { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.cenario code { font-size: 11.5px; color: var(--tinta2); word-break: break-all; }
+.cenario .res { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--tinta2); min-height: 26px; }
+.cenario .msg { font-size: 12.5px; color: var(--tinta2); }
+.confere { font-weight: 700; color: var(--tinta); }
+.cabecalhos { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.cabecalho { background: var(--sup2); border-radius: 12px; padding: 9px 12px; animation: sobe .35s both; animation-delay: calc(var(--i) * 40ms); }
+.cabecalho .h { display: flex; gap: 8px; align-items: center; font-family: var(--mono); font-size: 12.5px; font-weight: 600; }
+.cabecalho .h i { font-style: normal; }
+.cabecalho .val { font-family: var(--mono); font-size: 11.5px; color: var(--tinta2); word-break: break-all; margin-top: 2px; }
+.cabecalho .p { font-size: 12px; color: var(--tinta2); margin-top: 2px; }
+.rajada { display: grid; grid-template-columns: repeat(25, 1fr); gap: 5px; max-width: 560px; }
+.gota { aspect-ratio: 1; border-radius: 50%; background: var(--grade); transition: background .2s; }
+.gota.ok { background: var(--bom); animation: pop .3s; } .gota.lim { background: var(--aviso); animation: pop .3s; } .gota.err { background: var(--critico); animation: pop .3s; }
+@keyframes pop { 0% { transform: scale(.3); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.legenda { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: 13px; }
+.legenda span { display: inline-flex; align-items: center; gap: 7px; }
+.legenda i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.legenda b { font-variant-numeric: tabular-nums; }
+
+/* ---------- lateral ---------- */
+.lateral { position: sticky; top: 84px; align-self: start; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 100px); }
+.painel { background: var(--sup); border: 1px solid var(--borda); border-radius: 18px; box-shadow: var(--sombra); }
+.painel-cab { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 10px; }
+.painel-cab b { font-size: 14px; }
+.mini { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 12px; }
+.mini div { background: var(--sup2); border-radius: 12px; padding: 9px 12px; }
+.mini span { display: block; font-size: 11.5px; color: var(--tinta2); }
+.mini b { font-size: 20px; font-weight: 650; }
+.log-painel { display: flex; flex-direction: column; min-height: 220px; flex: 1; overflow: hidden; }
+#log { list-style: none; margin: 0; padding: 0 0 6px; overflow: auto; flex: 1; }
+#log li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 9px; padding: 9px 16px; border-top: 1px solid var(--grade); font-size: 12px; animation: entra .3s both; }
+#log .hora { color: var(--tinta2); font-variant-numeric: tabular-nums; grid-row: span 2; padding-top: 2px; font-size: 11px; }
+#log .cam { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#log .cam code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+#log .det { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; color: var(--tinta2); font-size: 11px; }
+#log .det .pill { font-size: 11px; padding: 2px 8px; }
+#log .vazio-log { display: block; color: var(--tinta2); text-align: center; padding: 26px 16px; border: 0; font-size: 13px; }
+
+@keyframes sobe { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes entra { from { opacity: 0; transform: translateX(10px); background: color-mix(in srgb, var(--s1) 12%, transparent); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="topo">
+  <div class="topo-in">
+    <div class="marca">
+      <div class="logo" aria-hidden="true">⇄</div>
+      <div><b>API de transações</b><span>demonstração das rotas · /api/v1</span></div>
+    </div>
+    <span class="saude" id="saude" role="status"><i></i><span>verificando a API…</span></span>
+    <label class="chave">X-API-Key <input id="chave" type="text" value="chave-local-de-exemplo" spellcheck="false" autocomplete="off"></label>
+    <a class="btn" href="/swagger-ui/index.html" target="_blank" rel="noopener">Swagger</a>
+    <button class="btn icone" id="tema" type="button" title="Alternar tema claro/escuro" aria-label="Alternar tema">◐</button>
+    <button class="btn primario" id="tudo" type="button">▶ Executar todas as rotas</button>
+  </div>
+  <div id="progresso"></div>
+</header>
+
+<div class="pagina">
+  <main class="coluna">
+
+    <section class="intro">
+      <h1>Sistema de transações com ajuste geopolítico</h1>
+      <p>Converte valores entre moedas com cotações do <b>BCB</b> e do <b>BCE</b> e aplica um fator de ajuste pelo risco geopolítico do país de destino (Banco Mundial e FMI). Cada cartão abaixo chama uma rota real da API e mostra a resposta, formatada e em JSON.</p>
+      <div class="selos">
+        <span class="selo">6 rotas REST</span>
+        <span class="selo">Autenticação por <code>X-API-Key</code></span>
+        <span class="selo">Limite de 50 req/s por chave</span>
+        <span class="selo">Dados locais: seed de 90 dias e fontes simuladas (WireMock)</span>
+      </div>
+    </section>
+
+    <!-- 1. Conversão -->
+    <section class="cartao" id="c-conversao">
+      <div class="cab">
+        <div class="n">1</div>
+        <div class="tit">
+          <h2>Conversão com ajuste geopolítico</h2>
+          <div class="rota"><span class="metodo post">POST</span><code>/api/v1/conversoes</code></div>
+        </div>
+        <div class="acoes"><span data-status></span><button class="btn primario" data-executar type="button">Converter</button></div>
+      </div>
+      <p class="desc">A rota principal: converte o valor pela taxa de câmbio vigente e multiplica pelo fator geopolítico do país de destino.</p>
+      <div class="form">
+        <label class="campo valor">Valor<input id="cv-valor" type="number" min="0" step="0.01" value="100.00"></label>
+        <label class="campo">De<select id="cv-origem" data-moeda="USD"></select></label>
+        <button class="btn icone troca" id="cv-troca" type="button" title="Inverter moedas" aria-label="Inverter moedas">⇄</button>
+        <label class="campo">Para<select id="cv-destino" data-moeda="BRL"></select></label>
+        <label class="interruptor"><input id="cv-ajuste" type="checkbox" checked><span class="trilho"></span>Aplicar ajuste geopolítico</label>
+      </div>
+      <div class="corpo" id="cv-corpo"></div>
+      <div class="vis"><div class="vazio">Clique em <b>Converter</b> para chamar a rota.</div></div>
+      <details class="json" hidden><summary>Resposta JSON</summary><pre></pre></details>
+    </section>
+
+    <!-- 2. Moedas -->
+    <section class="cartao" id="c-moedas">
+      <div class="cab">
+        <div class="n">2</div>
+        <div class="tit">
+          <h2>Moedas suportadas</h2>
+          <div class="rota"><span class="metodo">GET</span><code>/api/v1/moedas</code></div>
+        </div>
+        <div class="acoes"><span data-status></span><button class="btn" data-executar type="button">Executar</button></div>
+      </div>
+      <p class="desc">Lista as moedas que a API converte, com o país de cada uma. Ao executar, as listas de seleção da página passam a usar esta resposta.</p>
+      <div class="vis"><div class="vazio">Clique em <b>Executar</b> para listar as moedas.</div></div>
+      <details class="json" hidden><summary>Resposta JSON</summary><pre></pre></details>
+    </section>
+
+    <!-- 3. Cotação atual -->
+    <section class="cartao" id="c-cotacao">
+      <div class="cab">
+        <div class="n">3</div>
+        <div class="tit">
+          <h2>Cotação atual de um par</h2>
+          <div class="rota"><span class="metodo">GET</span><code id="ct-rota"></code></div>
+        </div>
+        <div class="acoes"><span data-status></span><button class="btn" data-executar type="button">Executar</button></div>
+      </div>
+      <p class="desc">Cotação vigente e a fonte usada: BCB para pares com real, BCE para os demais, ou taxa cruzada quando o par não sai direto de uma fonte.</p>
+      <div class="form">
+        <label class="campo">Base<select id="ct-base" data-moeda="USD"></select></label>
+        <button class="btn icone troca" id="ct-troca" type="button" title="Inverter moedas" aria-label="Inverter moedas">⇄</button>
+        <label class="campo">Destino<select id="ct-destino" data-moeda="BRL"></select></label>
+      </div>
+      <div class="vis"><div class="vazio">Escolha o par e clique em <b>Executar</b>.</div></div>
+      <details class="json" hidden><summary>Resposta JSON</summary><pre></pre></details>
+    </section>
+
+    <!-- 4. Histórico -->
+    <section class="cartao" id="c-historico">
+      <div class="cab">
+        <div class="n">4</div>
+        <div class="tit">
+          <h2>Histórico de cotações</h2>
+          <div class="rota"><span class="metodo">GET</span><code id="hs-rota"></code></div>
+        </div>
+        <div class="acoes"><span data-status></span><button class="btn" data-executar type="button">Executar</button></div>
+      </div>
+      <p class="desc">Uma cotação por dia (a última publicada no dia), em ordem cronológica. Intervalo máximo de 366 dias.</p>
+      <div class="form">
+        <label class="campo">Base<select id="hs-base" data-moeda="USD"></select></label>
+        <button class="btn icone troca" id="hs-troca" type="button" title="Inverter moedas" aria-label="Inverter moedas">⇄</button>
+        <label class="campo">Destino<select id="hs-destino" data-moeda="BRL"></select></label>
+        <label class="campo">De<input id="hs-inicio" type="date"></label>
+        <label class="campo">Até<input id="hs-fim" type="date"></label>
+        <div class="presets" role="group" aria-label="Períodos prontos">
+          <button type="button" data-dias="7">7 dias</button>
+          <button type="button" data-dias="30" class="ativo">30 dias</button>
+          <button type="button" data-dias="90">90 dias</button>
+          <button type="button" data-dias="120">120 dias</button>
+        </div>
+      </div>
+      <div class="vis"><div class="vazio">Escolha o par e o período e clique em <b>Executar</b>.</div></div>
+      <details class="json" hidden><summary>Resposta JSON</summary><pre></pre></details>
+    </section>
+
+    <!-- 5. Indicadores -->
+    <section class="cartao" id="c-indicadores">
+      <div class="cab">
+        <div class="n">5</div>
+        <div class="tit">
+          <h2>Indicadores econômicos do país</h2>
+          <div class="rota"><span class="metodo">GET</span><code id="in-rota"></code></div>
+        </div>
+        <div class="acoes"><span data-status></span><button class="btn" data-executar type="button">Executar</button></div>
+      </div>
+      <p class="desc">Valor mais recente de cada indicador: inflação e juros em %, PIB em US$ correntes. Os valores que faltavam na base foram completados por pesquisa manual e aparecem marcados.</p>
+      <div class="form">
+        <label class="campo">País<select id="in-pais" data-pais="BR"></select></label>
+      </div>
+      <div class="vis"><div class="vazio">Escolha o país e clique em <b>Executar</b>.</div></div>
+      <details class="json" hidden><summary>Resposta JSON</summary><pre></pre></details>
+    </section>
+
+    <!-- 6. Índice geopolítico -->
+    <section class="cartao" id="c-indices">
+      <div class="cab">
+        <div class="n">6</div>
+        <div class="tit">
+          <h2>Índice de risco geopolítico</h2>
+          <div class="rota"><span class="metodo">GET</span><code id="gi-rota"></code></div>
+        </div>
+        <div class="acoes"><span data-status></span><button class="btn" data-executar type="button">Executar</button></div>
+      </div>
+      <p class="desc">Índice de 0 (menor risco) a 100 e o fator de ajuste que entra na conversão. Ao executar, a página chama a rota para todos os países e compara. Mais abaixo, a conta passo a passo de como o fator é calculado.</p>
+      <div class="form">
+        <label class="campo">País<select id="gi-pais" data-pais="BR"></select></label>
+      </div>
+      <div class="vis"><div class="vazio">Clique em <b>Executar</b> para buscar os índices.</div></div>
+      <div class="conta" id="gi-conta"></div>
+      <details class="json" hidden><summary>Resposta JSON</summary><pre></pre></details>
+    </section>
+
+    <!-- 7. Segurança e erros -->
+    <section class="cartao" id="c-seguranca">
+      <div class="cab">
+        <div class="n">7</div>
+        <div class="tit">
+          <h2>Segurança e tratamento de erros</h2>
+          <div class="rota">autenticação · validação · cabeçalhos OWASP · limite de requisições</div>
+        </div>
+        <div class="acoes"><button class="btn" data-executar type="button">Executar tudo</button></div>
+      </div>
+      <p class="desc">Requisições feitas de propósito para dar errado, para mostrar que a API responde com o código e a mensagem certos.</p>
+
+      <div class="subtit">Cenários de erro <span>cada um compara o código recebido com o esperado</span></div>
+      <div class="cenarios" id="cenarios"></div>
+
+      <div class="subtit">Cabeçalhos de segurança <span>lidos de uma resposta real</span><button class="btn peq" id="bt-cab" type="button">Verificar</button></div>
+      <div id="cabecalhos"><div class="vazio">Clique em <b>Verificar</b> para ler os cabeçalhos de uma resposta.</div></div>
+
+      <div class="subtit">Limite de requisições <span>300 requisições de uma vez; o limite local é de 100 em rajada, repondo 50 por segundo</span><button class="btn peq" id="bt-rajada" type="button">Disparar</button></div>
+      <div class="rajada" id="rajada"></div>
+      <div class="legenda" id="rajada-leg"></div>
+    </section>
+  </main>
+
+  <aside class="lateral">
+    <div class="painel">
+      <div class="painel-cab"><b>Requisições desta sessão</b></div>
+      <div class="mini">
+        <div><span>Total</span><b id="k-total">0</b></div>
+        <div><span>Sucesso (2xx)</span><b id="k-ok">0</b></div>
+        <div><span>Erros (4xx/5xx)</span><b id="k-erro">0</b></div>
+        <div title="Média das chamadas normais; a rajada fica de fora porque o tempo dela inclui a fila do navegador"><span>Latência média</span><b id="k-ms">—</b></div>
+      </div>
+    </div>
+    <div class="painel log-painel">
+      <div class="painel-cab"><b>Registro de chamadas</b><button class="btn peq" id="limpar" type="button">Limpar</button></div>
+      <ul id="log" aria-live="polite"><li class="vazio-log">As chamadas feitas pela página aparecem aqui.</li></ul>
+    </div>
+  </aside>
+</div>
+
+<script>
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+// ---------- dados fixos ----------
+let moedas = [
+  { codigo: 'AUD', nome: 'Dolar australiano', pais: 'AU' }, { codigo: 'BRL', nome: 'Real brasileiro', pais: 'BR' },
+  { codigo: 'CAD', nome: 'Dolar canadense', pais: 'CA' }, { codigo: 'CHF', nome: 'Franco suico', pais: 'CH' },
+  { codigo: 'CNY', nome: 'Yuan renminbi', pais: 'CN' }, { codigo: 'EUR', nome: 'Euro', pais: 'EU' },
+  { codigo: 'GBP', nome: 'Libra esterlina', pais: 'GB' }, { codigo: 'JPY', nome: 'Iene', pais: 'JP' },
+  { codigo: 'MXN', nome: 'Peso mexicano', pais: 'MX' }, { codigo: 'USD', nome: 'Dolar americano', pais: 'US' },
+];
+const PAISES = { AU: 'Austrália', BR: 'Brasil', CA: 'Canadá', CH: 'Suíça', CN: 'China', EU: 'Zona do euro', GB: 'Reino Unido', JP: 'Japão', MX: 'México', US: 'Estados Unidos' };
+const SIMBOLOS = { AUD: 'A$', BRL: 'R$', CAD: 'C$', CHF: 'Fr', CNY: '¥', EUR: '€', GBP: '£', JPY: '¥', MXN: 'Mex$', USD: 'US$' };
+const STATUS_TXT = { 0: 'Falha de rede', 200: 'OK', 201: 'Created', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 429: 'Too Many Requests', 500: 'Internal Server Error', 502: 'Bad Gateway', 503: 'Service Unavailable', 504: 'Gateway Timeout' };
+const nomePais = p => PAISES[p] || p;
+
+// ---------- formatação ----------
+const nf = (v, min, max = min) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: max }).format(v);
+const compacto = v => new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 2 }).format(v);
+const isoLocal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const diasAtras = n => { const d = new Date(); d.setDate(d.getDate() - n); return isoLocal(d); };
+const fmtDataHora = s => new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtData = s => new Date(s.length === 10 ? s + 'T00:00:00' : s).toLocaleDateString('pt-BR');
+const fmtMesAno = s => { const [a, m] = s.split('-'); return `${m}/${a}`; };
+const casasDe = v => { const t = String(v); const i = t.indexOf('.'); return i < 0 ? 0 : t.length - i - 1; };
+
+function contar(alvoEl, valor, casas, dur = 850) {
+  if (calmo) { alvoEl.textContent = nf(valor, casas); return; }
+  const t0 = performance.now();
+  const passo = t => {
+    const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    alvoEl.textContent = nf(valor * e, casas);
+    if (p < 1) requestAnimationFrame(passo);
+  };
+  requestAnimationFrame(passo);
+}
+
+// ---------- JSON: indenta o texto bruto (mantém 5.421000 como veio) e colore ----------
+function indentar(txt) {
+  let out = '', nivel = 0, emStr = false, esc = false;
+  const nl = () => '\n' + '  '.repeat(nivel);
+  for (let i = 0; i < txt.length; i++) {
+    const c = txt[i];
+    if (emStr) { out += c; if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') emStr = false; continue; }
+    if (c === '"') { emStr = true; out += c; }
+    else if (c === '{' || c === '[') {
+      const fecha = c === '{' ? '}' : ']'; let j = i + 1;
+      while (/\s/.test(txt[j] || '')) j++;
+      if (txt[j] === fecha) { out += c + fecha; i = j; } else { nivel++; out += c + nl(); }
+    }
+    else if (c === '}' || c === ']') { nivel--; out += nl() + c; }
+    else if (c === ',') out += ',' + nl();
+    else if (c === ':') out += ': ';
+    else if (!/\s/.test(c)) out += c;
+  }
+  return out;
+}
+const escapar = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function realcar(txt) {
+  if (!txt) return '<span class="jl">(corpo vazio)</span>';
+  try { JSON.parse(txt); } catch { return escapar(txt); }
+  return escapar(indentar(txt)).replace(
+    /("(?:[^"\\]|\\.)*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
+    (m, str, doisPontos, lit) => str ? (doisPontos ? `<span class="jk">${str}</span>${doisPontos}` : `<span class="js">${str}</span>`)
+      : lit ? `<span class="jl">${m}</span>` : `<span class="jn">${m}</span>`);
+}
+
+// ---------- status HTTP ----------
+const classeStatus = s => s >= 200 && s < 300 ? 'ok' : s === 429 ? 'aviso' : s >= 400 && s < 500 ? 'serio' : 'critico';
+function pill(status, sufixo) {
+  const p = el('span', 'pill ' + classeStatus(status));
+  p.append(el('i'), document.createTextNode(`${status || '—'} ${STATUS_TXT[status] || ''}${sufixo ? ' · ' + sufixo : ''}`.trim()));
+  return p;
+}
+
+// ---------- chamada à API + registro ----------
+// a latência média conta só as chamadas normais: na rajada o tempo inclui a fila do navegador
+const stats = { total: 0, ok: 0, erro: 0, somaMs: 0, nMs: 0 };
+async function chamar(metodo, caminho, op = {}) {
+  const headers = {};
+  const chave = op.chave ?? $('#chave').value.trim();
+  if (!op.semChave && chave) headers['X-API-Key'] = chave;
+  if (op.corpo) headers['Content-Type'] = 'application/json';
+  const t0 = performance.now();
+  let res = null, texto = '', dados = null;
+  try {
+    res = await fetch(caminho, { method: metodo, headers, body: op.corpo ? JSON.stringify(op.corpo) : undefined, cache: 'no-store' });
+    texto = await res.text();
+    try { dados = texto ? JSON.parse(texto) : null; } catch { dados = null; }
+  } catch (e) { texto = JSON.stringify({ mensagem: 'Falha de rede: ' + e.message }); dados = JSON.parse(texto); }
+  const r = {
+    metodo, caminho, status: res ? res.status : 0, ok: !!res && res.ok, texto, dados,
+    ms: Math.round(performance.now() - t0), trace: res?.headers.get('X-Trace-Id') || '', headers: res?.headers,
+  };
+  if (!op.silencioso) registrar(r);
+  return r;
+}
+
+function contabilizar(r, comLatencia = true) {
+  stats.total++; r.ok ? stats.ok++ : stats.erro++;
+  if (comLatencia) { stats.somaMs += r.ms; stats.nMs++; }
+}
+function atualizarKpis() {
+  $('#k-total').textContent = stats.total; $('#k-ok').textContent = stats.ok; $('#k-erro').textContent = stats.erro;
+  $('#k-ms').textContent = stats.nMs ? Math.round(stats.somaMs / stats.nMs) + ' ms' : '—';
+}
+function itemLog(metodo, textoCaminho, detalhes) {
+  $('#log .vazio-log')?.remove();
+  const li = el('li');
+  li.append(el('span', 'hora', new Date().toLocaleTimeString('pt-BR')));
+  const cam = el('div', 'cam');
+  cam.append(el('span', 'metodo' + (metodo === 'POST' ? ' post' : ''), metodo), el('code', null, textoCaminho));
+  cam.title = textoCaminho;
+  const det = el('div', 'det'); det.append(...detalhes);
+  li.append(cam, det);
+  $('#log').prepend(li);
+  while ($('#log').children.length > 250) $('#log').lastChild.remove();
+}
+function registrar(r) {
+  contabilizar(r); atualizarKpis();
+  const det = [pill(r.status), el('span', null, r.ms + ' ms')];
+  if (r.trace) { const t = el('span', 'mono', 'trace ' + r.trace.slice(0, 8)); t.title = 'X-Trace-Id: ' + r.trace; det.push(t); }
+  itemLog(r.metodo, r.caminho, det);
+}
+
+// ---------- helpers dos cartões ----------
+const vis = c => $('.vis', c);
+function mostrarResposta(c, r, sufixo) {
+  const alvo = $('[data-status]', c);
+  if (alvo) alvo.replaceChildren(pill(r.status, sufixo ?? r.ms + ' ms'));
+  const det = $('details.json', c);
+  if (det) { $('pre', det).innerHTML = realcar(r.texto); det.hidden = false; }
+}
+function painelErro(r) {
+  const d = el('div', 'erro-api ' + classeStatus(r.status));
+  d.style.setProperty('--c', `var(--${classeStatus(r.status) === 'ok' ? 'bom' : classeStatus(r.status)})`);
+  const msg = el('div', 'msg');
+  msg.append(el('b', null, STATUS_TXT[r.status] || 'Erro'), el('span', null, r.dados?.mensagem || r.texto.slice(0, 200) || 'Sem resposta'));
+  d.append(el('div', 'cod', r.status || '—'), msg);
+  return d;
+}
+
+const execucoes = {};
+function definirCartao(id, executar) {
+  const c = $('#' + id), bt = $('[data-executar]', c);
+  const rodar = async () => {
+    if (c.classList.contains('rodando')) return;
+    c.classList.add('rodando'); bt.disabled = true;
+    try { await executar(c); }
+    catch (e) { console.error(e); vis(c)?.replaceChildren(painelErro({ status: 0, texto: String(e), dados: { mensagem: String(e) } })); }
+    finally { c.classList.remove('rodando'); bt.disabled = false; }
+  };
+  bt.addEventListener('click', rodar);
+  execucoes[id] = rodar;
+}
+
+// ---------- selects de moeda e país ----------
+function preencherSelects() {
+  for (const s of $$('select[data-moeda]')) {
+    const atual = s.value || s.dataset.moeda;
+    s.replaceChildren(...moedas.map(m => { const o = el('option', null, `${m.codigo} · ${m.nome}`); o.value = m.codigo; return o; }));
+    s.value = moedas.some(m => m.codigo === atual) ? atual : moedas[0].codigo;
+  }
+  const paises = [...new Set(moedas.map(m => m.pais))];
+  for (const s of $$('select[data-pais]')) {
+    const atual = s.value || s.dataset.pais;
+    s.replaceChildren(...paises.map(p => { const o = el('option', null, `${nomePais(p)} (${p})`); o.value = p; return o; }));
+    s.value = paises.includes(atual) ? atual : paises[0];
+  }
+  atualizarRotas();
+}
+function ligarTroca(bt, a, b) {
+  $(bt).addEventListener('click', () => { const x = $(a).value; $(a).value = $(b).value; $(b).value = x; atualizarRotas(); });
+}
+
+// ---------- rotas montadas a partir dos campos ----------
+const rotaCotacao = () => `/api/v1/cotacoes/${$('#ct-base').value}/${$('#ct-destino').value}`;
+const rotaHistorico = () => `/api/v1/cotacoes/${$('#hs-base').value}/${$('#hs-destino').value}/historico?dataInicio=${$('#hs-inicio').value}&dataFim=${$('#hs-fim').value}`;
+const rotaIndicadores = () => `/api/v1/indicadores/${$('#in-pais').value}`;
+const rotaIndice = p => `/api/v1/indices-geopoliticos/${p || $('#gi-pais').value}`;
+const corpoConversao = () => ({ moedaOrigem: $('#cv-origem').value, moedaDestino: $('#cv-destino').value, valor: Number($('#cv-valor').value), aplicarAjusteGeopolitico: $('#cv-ajuste').checked });
+function atualizarRotas() {
+  $('#ct-rota').textContent = rotaCotacao();
+  $('#hs-rota').textContent = rotaHistorico();
+  $('#in-rota').textContent = rotaIndicadores();
+  $('#gi-rota').textContent = rotaIndice();
+  $('#cv-corpo').textContent = 'corpo: ' + JSON.stringify(corpoConversao());
+}
+
+// =====================================================================
+// 1. Conversão
+// =====================================================================
+function termo(valor, rotulo, final) {
+  const t = el('div', 'termo' + (final ? ' final' : ''));
+  t.append(el('b', null, valor), el('span', null, rotulo));
+  return t;
+}
+definirCartao('c-conversao', async c => {
+  const corpo = corpoConversao();
+  const r = await chamar('POST', '/api/v1/conversoes', { corpo });
+  mostrarResposta(c, r);
+  if (!r.ok) return vis(c).replaceChildren(painelErro(r));
+  const d = r.dados;
+  let semAjuste = null;
+  if (corpo.aplicarAjusteGeopolitico) {
+    const r2 = await chamar('POST', '/api/v1/conversoes', { corpo: { ...corpo, aplicarAjusteGeopolitico: false } });
+    if (r2.ok) semAjuste = r2.dados;
+  }
+  const box = el('div');
+  box.append(el('div', 'rotulo', `${nf(d.valorOriginal, 2)} ${d.moedaOrigem} convertidos para ${d.moedaDestino}`));
+  const hero = el('div', 'hero'); const num = el('span', null, '0'); hero.append(num, el('small', null, d.moedaDestino));
+  box.append(hero);
+  const eq = el('div', 'equacao');
+  eq.append(
+    termo(`${nf(d.valorOriginal, 2)} ${d.moedaOrigem}`, 'valor original'), el('span', 'op', '×'),
+    termo(nf(d.taxaCambio, 4, 6), `taxa ${d.moedaOrigem}/${d.moedaDestino}`), el('span', 'op', '×'),
+    termo(nf(d.fatorGeopolitico, 4), d.fatorGeopolitico === 1 ? 'fator (ajuste desligado)' : 'fator geopolítico'), el('span', 'op', '='),
+    termo(`${nf(d.valorConvertido, 2)} ${d.moedaDestino}`, 'valor convertido', true),
+  );
+  $$('.termo, .op', eq).forEach((t, i) => t.style.animationDelay = (i * 60) + 'ms');
+  box.append(eq);
+  if (semAjuste) {
+    const dif = semAjuste.valorConvertido - d.valorConvertido;
+    const pct = semAjuste.valorConvertido ? dif / semAjuste.valorConvertido * 100 : 0;
+    const p = el('p', 'nota');
+    p.append('Sem o ajuste seriam ', el('b', null, `${nf(semAjuste.valorConvertido, 2)} ${d.moedaDestino}`),
+      `. O ajuste pelo risco geopolítico do país de destino (${nomePais(moedas.find(m => m.codigo === d.moedaDestino)?.pais)}) reduziu `,
+      el('b', null, `${nf(dif, 2)} ${d.moedaDestino} (−${nf(pct, 2)}%)`), '.');
+    box.append(p);
+  }
+  box.append(el('p', 'nota', `Calculado em ${fmtDataHora(d.dataHora)}.`));
+  vis(c).replaceChildren(box);
+  contar(num, d.valorConvertido, 2);
+});
+
+// =====================================================================
+// 2. Moedas
+// =====================================================================
+definirCartao('c-moedas', async c => {
+  const r = await chamar('GET', '/api/v1/moedas');
+  mostrarResposta(c, r, `${Array.isArray(r.dados) ? r.dados.length + ' moedas · ' : ''}${r.ms} ms`);
+  if (!r.ok) return vis(c).replaceChildren(painelErro(r));
+  moedas = r.dados;
+  preencherSelects();
+  const g = el('div', 'moedas');
+  r.dados.forEach((m, i) => {
+    const t = el('div', 'moeda'); t.style.setProperty('--i', i);
+    const tx = el('div');
+    tx.append(el('b', null, m.codigo), el('span', null, m.nome), el('span', null, `${nomePais(m.pais)} · ${m.pais}`));
+    const simb = SIMBOLOS[m.codigo] || m.codigo.slice(0, 2);
+    t.append(el('div', 'simb' + (simb.length > 3 ? ' longo' : ''), simb), tx);
+    g.append(t);
+  });
+  vis(c).replaceChildren(g);
+});
+
+// =====================================================================
+// 3. Cotação atual
+// =====================================================================
+function explicarFonte(f) {
+  if (f === 'BCB') return 'Banco Central do Brasil (PTAX).';
+  if (f === 'BCE') return 'Banco Central Europeu (taxas de referência do euro).';
+  if (/^cruzada/i.test(f)) return 'Taxa cruzada: calculada combinando duas cotações da fonte indicada, porque o par não é publicado diretamente.';
+  return '';
+}
+definirCartao('c-cotacao', async c => {
+  const r = await chamar('GET', rotaCotacao());
+  mostrarResposta(c, r);
+  if (!r.ok) return vis(c).replaceChildren(painelErro(r));
+  const d = r.dados, box = el('div');
+  box.append(el('div', 'rotulo', `1 ${d.base} =`));
+  const hero = el('div', 'hero'); const num = el('span', null, '0'); hero.append(num, el('small', null, d.destino));
+  const selos = el('div', 'selos');
+  selos.append(el('span', 'selo s', 'Fonte: ' + d.fonte), el('span', 'selo s', 'Publicada em ' + fmtDataHora(d.dataHora)));
+  box.append(hero, selos, el('p', 'nota', explicarFonte(d.fonte)));
+  vis(c).replaceChildren(box);
+  contar(num, d.valor, Math.min(6, Math.max(4, casasDe(d.valor))));
+});
+
+// =====================================================================
+// 4. Histórico (gráfico de linha, uma série)
+// =====================================================================
+function marcasBonitas(min, max, n) {
+  const passoBruto = (max - min || Math.abs(max) || 1) / n;
+  const mag = Math.pow(10, Math.floor(Math.log10(passoBruto)));
+  const norm = passoBruto / mag;
+  const passo = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  const ini = Math.floor(min / passo) * passo, fim = Math.ceil(max / passo) * passo;
+  const out = []; for (let v = ini; v <= fim + passo / 2; v += passo) out.push(+v.toFixed(10));
+  return { marcas: out, casas: Math.max(0, -Math.floor(Math.log10(passo))) };
+}
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+let ultimoHistorico = null;
+function desenharHistorico(alvo, serie, animar) {
+  alvo.replaceChildren();
+  const W = Math.max(320, alvo.clientWidth), H = 280, m = { t: 14, r: 78, b: 30, l: 58 };
+  const xs = serie.map(p => p.t), ys = serie.map(p => p.v);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const lo = Math.min(...ys), hi = Math.max(...ys), folga = (hi - lo) * 0.12 || hi * 0.005 || 1;
+  const { marcas, casas } = marcasBonitas(lo - folga, hi + folga, 4);
+  const y0 = marcas[0], y1 = marcas[marcas.length - 1];
+  const sx = t => x1 === x0 ? (m.l + W - m.r) / 2 : m.l + (t - x0) / (x1 - x0) * (W - m.l - m.r);
+  const sy = v => m.t + (1 - (v - y0) / (y1 - y0 || 1)) * (H - m.t - m.b);
+
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Gráfico de linha da cotação diária no período' });
+  // grade e eixo Y
+  for (const v of marcas) {
+    svg.append(svgEl('line', { x1: m.l, x2: W - m.r, y1: sy(v), y2: sy(v), stroke: v === y0 ? 'var(--eixo)' : 'var(--grade)', 'stroke-width': 1, 'shape-rendering': 'crispEdges' }));
+    const t = svgEl('text', { x: m.l - 8, y: sy(v) + 4, 'text-anchor': 'end' }); t.textContent = nf(v, casas); svg.append(t);
+  }
+  // eixo X: até 6 datas
+  const nX = Math.min(6, serie.length);
+  for (let k = 0; k < nX; k++) {
+    const i = nX === 1 ? 0 : Math.round(k * (serie.length - 1) / (nX - 1));
+    const t = svgEl('text', { x: sx(serie[i].t), y: H - 8, 'text-anchor': k === 0 && nX > 1 ? 'start' : k === nX - 1 && nX > 1 ? 'end' : 'middle' });
+    const dt = new Date(serie[i].t);
+    t.textContent = `${String(dt.getDate()).padStart(2, '0')} ${dt.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}`;
+    svg.append(t);
+  }
+  // área (lavagem 10%) e linha 2px
+  const pts = serie.map(p => [sx(p.t), sy(p.v)]);
+  const dLinha = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
+  const area = svgEl('path', { d: `${dLinha}L${pts[pts.length - 1][0].toFixed(1)},${sy(y0)}L${pts[0][0].toFixed(1)},${sy(y0)}Z`, fill: 'var(--s1)', 'fill-opacity': .1 });
+  const linha = svgEl('path', { d: dLinha, fill: 'none', stroke: 'var(--s1)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+  svg.append(area, linha);
+  // ponto final com anel e rótulo do último valor
+  const [fx, fy] = pts[pts.length - 1];
+  const fim = svgEl('circle', { cx: fx, cy: fy, r: 4.5, fill: 'var(--s1)', stroke: 'var(--sup)', 'stroke-width': 2 });
+  const rot = svgEl('text', { x: fx + 10, y: fy + 4, class: 'rot-fim' }); rot.textContent = nf(serie[serie.length - 1].v, 4);
+  svg.append(fim, rot);
+  // mira (crosshair)
+  const mira = svgEl('line', { y1: m.t, y2: H - m.b, stroke: 'var(--eixo)', 'stroke-width': 1, opacity: 0 });
+  const marca = svgEl('circle', { r: 4.5, fill: 'var(--s1)', stroke: 'var(--sup)', 'stroke-width': 2, opacity: 0 });
+  svg.append(mira, marca);
+  alvo.append(svg);
+  const dica = el('div', 'dica'); alvo.append(dica);
+
+  if (animar && !calmo) {
+    const L = linha.getTotalLength();
+    linha.style.strokeDasharray = L; linha.style.strokeDashoffset = L;
+    area.style.opacity = 0; fim.style.opacity = 0; rot.style.opacity = 0;
+    requestAnimationFrame(() => {
+      linha.style.transition = 'stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)'; linha.style.strokeDashoffset = 0;
+      area.style.transition = 'opacity .8s .5s'; area.style.opacity = 1;
+      fim.style.transition = rot.style.transition = 'opacity .3s 1s'; fim.style.opacity = 1; rot.style.opacity = 1;
+    });
+  }
+
+  let atual = serie.length - 1;
+  const mostrar = i => {
+    atual = i; const [x, y] = pts[i];
+    mira.setAttribute('x1', x); mira.setAttribute('x2', x); mira.setAttribute('opacity', 1);
+    marca.setAttribute('cx', x); marca.setAttribute('cy', y); marca.setAttribute('opacity', 1);
+    const anterior = i > 0 ? serie[i].v - serie[i - 1].v : null;
+    dica.replaceChildren(el('b', null, nf(serie[i].v, 4, 6)),
+      el('div', null, new Date(serie[i].t).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })),
+      ...(anterior != null ? [el('div', null, `${anterior >= 0 ? '▲ +' : '▼ '}${nf(anterior, 4)} vs. dia anterior`)] : []));
+    const esc = alvo.clientWidth / W;
+    const larg = dica.offsetWidth || 160;
+    let left = x * esc + 14; if (left + larg > alvo.clientWidth) left = x * esc - larg - 14;
+    dica.style.left = left + 'px'; dica.style.top = Math.max(0, y * esc - 30) + 'px'; dica.style.opacity = 1;
+  };
+  const esconder = () => { mira.setAttribute('opacity', 0); marca.setAttribute('opacity', 0); dica.style.opacity = 0; };
+  svg.addEventListener('pointermove', ev => {
+    const rect = svg.getBoundingClientRect(), x = (ev.clientX - rect.left) * W / rect.width;
+    let melhor = 0; for (let i = 1; i < pts.length; i++) if (Math.abs(pts[i][0] - x) < Math.abs(pts[melhor][0] - x)) melhor = i;
+    mostrar(melhor);
+  });
+  svg.addEventListener('pointerleave', esconder);
+  alvo.onkeydown = ev => {
+    if (ev.key === 'ArrowLeft') { mostrar(Math.max(0, atual - 1)); ev.preventDefault(); }
+    if (ev.key === 'ArrowRight') { mostrar(Math.min(serie.length - 1, atual + 1)); ev.preventDefault(); }
+  };
+  alvo.onfocus = () => mostrar(atual);
+  alvo.onblur = esconder;
+}
+
+definirCartao('c-historico', async c => {
+  const r = await chamar('GET', rotaHistorico());
+  mostrarResposta(c, r, `${Array.isArray(r.dados) ? r.dados.length + ' dias · ' : ''}${r.ms} ms`);
+  if (!r.ok) return vis(c).replaceChildren(painelErro(r));
+  if (!r.dados.length) return vis(c).replaceChildren(el('div', 'vazio', 'Nenhuma cotação publicada nesse período.'));
+  const serie = r.dados.map(p => ({ t: new Date(p.dataHora).getTime(), v: p.valor }));
+  const vs = serie.map(p => p.v), pri = vs[0], ult = vs[vs.length - 1], varPct = (ult - pri) / pri * 100;
+  const iMin = vs.indexOf(Math.min(...vs)), iMax = vs.indexOf(Math.max(...vs));
+  const d0 = r.dados[0], dn = r.dados[r.dados.length - 1];
+  const box = el('div');
+  const k = el('div', 'kpis');
+  const kpi = (rot, val, sub, i) => { const e = el('div', 'kpi'); e.style.setProperty('--i', i); e.append(el('span', null, rot), el('b', null, val)); if (sub) e.append(el('em', null, sub)); return e; };
+  k.append(
+    kpi('Primeira', nf(pri, 4), fmtData(d0.dataHora), 0),
+    kpi('Última', nf(ult, 4), fmtData(dn.dataHora), 1),
+    kpi('Variação no período', `${varPct >= 0 ? '▲ +' : '▼ '}${nf(varPct, 2)}%`, `${varPct >= 0 ? '+' : ''}${nf(ult - pri, 4)}`, 2),
+    kpi('Mínima', nf(vs[iMin], 4), fmtData(r.dados[iMin].dataHora), 3),
+    kpi('Máxima', nf(vs[iMax], 4), fmtData(r.dados[iMax].dataHora), 4),
+    kpi('Dias com cotação', String(vs.length), 'fonte: ' + d0.fonte, 5),
+  );
+  const tit = el('p', 'titulo-graf', `${d0.base}/${d0.destino}, cotação diária `);
+  tit.append(el('span', null, `${fmtData(d0.dataHora)} a ${fmtData(dn.dataHora)} · passe o mouse ou use ← → para ver cada dia`));
+  const g = el('div', 'grafico'); g.tabIndex = 0;
+  box.append(k, tit, g);
+  vis(c).replaceChildren(box);
+  ultimoHistorico = { alvo: g, serie };
+  desenharHistorico(g, serie, true);
+});
+let larguraHistorico = 0; // redesenha só quando a largura muda (a altura muda a cada resposta)
+new ResizeObserver(([e]) => {
+  const w = Math.round(e.contentRect.width);
+  if (w === larguraHistorico) return;
+  larguraHistorico = w;
+  if (ultimoHistorico?.alvo.isConnected) desenharHistorico(ultimoHistorico.alvo, ultimoHistorico.serie, false);
+}).observe($('#c-historico'));
+
+// =====================================================================
+// 5. Indicadores
+// =====================================================================
+const INDICADORES = [
+  { tipo: 'INFLACAO', nome: 'Inflação', fmt: v => [nf(v, 2), '%'] },
+  { tipo: 'JUROS', nome: 'Taxa de juros', fmt: v => [nf(v, 2), '%'] },
+  { tipo: 'PIB', nome: 'PIB', fmt: v => ['US$ ' + compacto(v), ''] },
+];
+// Valores que não vieram dos conectores: completados por pesquisa manual (demo/dados/indicadores-pesquisa.sql).
+// A API não expõe a fonte, então a página marca pelo par país+tipo+período.
+const PESQUISA_MANUAL = new Set([
+  ...['AU', 'CA', 'CH', 'CN', 'GB', 'JP', 'EU'].map(p => `${p}:JUROS:2026-12-01`),
+  ...['AU', 'CA', 'CH', 'CN', 'GB', 'JP', 'MX', 'EU'].map(p => `${p}:PIB:2025-01-01`),
+  'EU:INFLACAO:2026-11-01',
+]);
+definirCartao('c-indicadores', async c => {
+  const pais = $('#in-pais').value;
+  const r = await chamar('GET', rotaIndicadores());
+  mostrarResposta(c, r);
+  if (!r.ok) return vis(c).replaceChildren(painelErro(r));
+  const box = el('div');
+  box.append(el('div', 'rotulo', `${nomePais(pais)} · valor mais recente de cada indicador`));
+  const tiles = el('div', 'tiles'); tiles.style.marginTop = '10px';
+  INDICADORES.forEach((ind, i) => {
+    const dado = r.dados.find(x => x.tipo === ind.tipo);
+    const t = el('div', 'tile' + (dado ? '' : ' sem')); t.style.setProperty('--i', i);
+    t.append(el('div', 'rotulo', ind.nome));
+    const val = el('div', 'val');
+    if (dado) { const [n, u] = ind.fmt(dado.valor); val.append(n); if (u) val.append(el('small', null, u)); }
+    else val.textContent = '—';
+    t.append(val, el('div', 'rotulo', dado ? `referência: ${fmtMesAno(dado.periodo)}` + (ind.tipo === 'PIB' ? ` · ${nf(dado.valor, 0)}` : '') : 'sem dado para este país'));
+    if (dado && PESQUISA_MANUAL.has(`${pais}:${ind.tipo}:${dado.periodo}`)) {
+      const s = el('span', 'selo', 'completado por pesquisa manual'); s.style.marginTop = '8px';
+      s.title = 'Valor pesquisado (bancos centrais, Eurostat, Banco Mundial) e gravado na base com a fonte PESQUISA_MANUAL';
+      t.append(s);
+    }
+    tiles.append(t);
+  });
+  box.append(tiles);
+  vis(c).replaceChildren(box);
+});
+
+// =====================================================================
+// 6. Índice geopolítico (detalhe do país + barras ordenadas de todos)
+// =====================================================================
+const cacheIndices = {};
+function renderIndices(c, animar) {
+  const sel = $('#gi-pais').value, r = cacheIndices[sel];
+  if (!r) return;
+  mostrarResposta(c, r, Object.keys(cacheIndices).length > 1 ? `${r.ms} ms · ${Object.keys(cacheIndices).length} países consultados` : undefined);
+  const g = el('div', 'geo');
+  // detalhe
+  const det = el('div');
+  if (r.ok) {
+    const d = r.dados;
+    det.append(el('div', 'rotulo', `${nomePais(d.pais)} · índice de risco`));
+    const hero = el('div', 'hero'); const num = el('span', null, nf(d.indiceRisco, 2)); hero.append(num, el('small', null, '/ 100'));
+    const med = el('div', 'medidor'); const barra = el('i'); med.append(barra);
+    med.setAttribute('role', 'meter'); med.setAttribute('aria-valuemin', 0); med.setAttribute('aria-valuemax', 100); med.setAttribute('aria-valuenow', d.indiceRisco);
+    const esc = el('div', 'escala'); esc.append(el('span', null, '0 · menor risco'), el('span', null, '100 · maior risco'));
+    const eq = el('div', 'equacao');
+    eq.append(termo(nf(d.fatorAjuste, 4), 'fator de ajuste', true), termo(`−${nf((1 - d.fatorAjuste) * 100, 2)}%`, 'no valor convertido'));
+    const p = el('p', 'nota');
+    p.append('Fórmula: ', el('b', null, `1 − ${nf(d.indiceRisco, 2)} ÷ 100 × 0,05 = ${nf(1 - d.indiceRisco / 100 * 0.05, 4)}`),
+      `. Toda conversão para a moeda deste país (${nomePais(d.pais)}) é multiplicada por esse fator. Referência: ${fmtData(d.dataReferencia)}.`);
+    if (d.pais === 'EU') p.append(' Para a zona do euro, o índice é a média dos países ponderada pelo PIB.');
+    det.append(hero, med, esc, eq, p);
+    if (animar) { contar(num, d.indiceRisco, 2); requestAnimationFrame(() => requestAnimationFrame(() => barra.style.width = d.indiceRisco + '%')); }
+    else barra.style.width = d.indiceRisco + '%';
+  } else det.append(painelErro(r));
+  // barras ordenadas
+  const comp = el('div');
+  const tit = el('p', 'barras-tit', 'Índice de risco por país '); tit.append(el('span', null, '(0–100, maior primeiro · clique para ver o detalhe)'));
+  const lista = el('div', 'barras');
+  const ok = Object.values(cacheIndices).filter(x => x.ok).map(x => x.dados).sort((a, b) => b.indiceRisco - a.indiceRisco);
+  ok.forEach(d => {
+    const b = el('button', 'barra' + (d.pais === sel ? ' sel' : '')); b.type = 'button';
+    b.setAttribute('aria-label', `${nomePais(d.pais)}: índice ${nf(d.indiceRisco, 2)}, fator ${nf(d.fatorAjuste, 4)}`);
+    b.title = `${nomePais(d.pais)} · índice ${nf(d.indiceRisco, 2)} · fator ${nf(d.fatorAjuste, 4)}`;
+    const tr = el('div', 'trilha'); const pr = el('div', 'preench'); tr.append(pr, el('span', 'v', nf(d.indiceRisco, 2)));
+    b.append(el('span', 'nome', nomePais(d.pais)), tr);
+    b.addEventListener('click', () => { $('#gi-pais').value = d.pais; atualizarRotas(); renderIndices(c, true); });
+    lista.append(b);
+    const w = d.indiceRisco + '%';
+    if (animar) requestAnimationFrame(() => requestAnimationFrame(() => pr.style.width = w)); else pr.style.width = w;
+  });
+  comp.append(tit, lista);
+  g.append(det, comp);
+  vis(c).replaceChildren(g);
+  renderConta();
+}
+definirCartao('c-indices', async c => {
+  const paises = [...new Set(moedas.map(m => m.pais))];
+  const rs = await Promise.all(paises.map(p => chamar('GET', rotaIndice(p))));
+  paises.forEach((p, i) => cacheIndices[p] = rs[i]);
+  renderIndices(c, true);
+});
+$('#gi-pais').addEventListener('change', () => {
+  if (cacheIndices[$('#gi-pais').value]) renderIndices($('#c-indices'), true);
+  else { renderConta(); execucoes['c-indices'](); }
+});
+
+// =====================================================================
+// 6b. Como o fator é calculado: conta refeita no navegador, SEM nenhuma requisição (nem à API, nem à IA)
+// =====================================================================
+// Insumos copiados da base local em 10/12/2026: para cada país, o valor mais recente de estabilidade política,
+// inflação e PIB, pela mesma consulta que o worker usa (IndicadorEconomicoRepositorio.maisRecentesPorTipo).
+// Ficam fixos aqui de propósito: a estabilidade política (PV, indicador WGI do Banco Mundial) é interna e não
+// sai em nenhuma rota da API. Se a base mudar, atualize estes números.
+// Fórmula: CalculadoraIndiceGeopolitico (ADR 0005); parâmetros: ajuste-geopolitico.* no application.yml;
+// arredondamento meio-par, 2 casas no índice e 4 no fator (ADR 0010). Conferido: bate com a API em todos os
+// países e na zona do euro, menos no BR (exemplo canônico, ver CANONICO abaixo).
+const PARAM = { pesoPol: 0.6, pesoEco: 0.4, limInfl: 50, ajusteMax: 0.05, pvMin: -2.5, pvMax: 2.5 };
+const INSUMOS = {
+  AU: { pv: 0.780586, infl: 2.87, ref: '2025', fonte: 'Banco Mundial' },
+  BR: { pv: -0.3846, infl: 4.63, ref: 'out/2026', fonte: 'BCB, IPCA em 12 meses' },
+  CA: { pv: 0.809649, infl: 2.07, ref: '2025', fonte: 'Banco Mundial' },
+  CH: { pv: 1.119131, infl: 0.15, ref: '2025', fonte: 'Banco Mundial' },
+  CN: { pv: 0.022475, infl: 0.06, ref: '2025', fonte: 'Banco Mundial' },
+  GB: { pv: 0.289687, infl: 3.88, ref: '2025', fonte: 'Banco Mundial' },
+  JP: { pv: 1.258588, infl: 3.17, ref: '2025', fonte: 'Banco Mundial' },
+  MX: { pv: -0.608162, infl: 3.81, ref: '2025', fonte: 'Banco Mundial' },
+  US: { pv: -0.302082, infl: 2.95, ref: '2025', fonte: 'Banco Mundial' },
+  // membros da zona do euro (ajuste-geopolitico.agregados.EU), com o PIB em US$ que pesa a média
+  DE: { pv: 0.208281, infl: 2.17, pib: 5050922925047.05 },
+  FR: { pv: -0.09223, infl: 0.94, pib: 3366315927447.33 },
+  IT: { pv: 0.456738, infl: 1.53, pib: 2551556954100.35 },
+  ES: { pv: 0.178328, infl: 2.67, pib: 1906453309985.88 },
+  NL: { pv: 0.534518, infl: 3.20, pib: 1332767651100.39 },
+};
+const MEMBROS_EU = { DE: 'Alemanha', FR: 'França', IT: 'Itália', ES: 'Espanha', NL: 'Países Baixos' };
+// O índice do BR que a API devolve hoje (30,00) é o exemplo canônico do documento de requisitos
+// (100 USD × 5,4210 × 0,9850 = 533,97), gravado pelo seed local com a data de hoje (db/seed/seed-local.sql).
+// O worker calculou 38,32 com os dados reais e gravou com referência 01/10/2026; o do seed vence por ser mais novo.
+const CANONICO = { BR: { indice: 30.00, refCalculado: '01/10/2026' } };
+
+function arredMeioPar(v, casas) {
+  const f = 10 ** casas, x = v * f, b = Math.floor(x);
+  return (Math.abs(x - b - 0.5) < 1e-9 ? (b % 2 === 0 ? b : b + 1) : Math.round(x)) / f;
+}
+const limitar100 = v => Math.min(100, Math.max(0, v));
+function calcularIndice(pv, infl) {
+  const pol = limitar100((PARAM.pvMax - pv) / (PARAM.pvMax - PARAM.pvMin) * 100);
+  const eco = limitar100(infl / PARAM.limInfl * 100);
+  const ind = arredMeioPar(PARAM.pesoPol * pol + PARAM.pesoEco * eco, 2);
+  return { pol, eco, ind, fator: arredMeioPar(1 - ind / 100 * PARAM.ajusteMax, 4) };
+}
+const comSinal = (v, casas) => v < 0 ? `(−${nf(-v, casas)})` : nf(v, casas);
+
+function passo(i, titulo, explica, formula, resultado, legenda, extra) {
+  const p = el('div', 'passo'); p.style.setProperty('--i', i);
+  const meio = el('div');
+  meio.append(el('span', 't', titulo), el('span', 'ex', explica), el('code', null, formula));
+  if (extra) meio.append(...extra);
+  const res = el('div', 'res', resultado); res.append(el('small', null, legenda));
+  p.append(el('div', 'np', String(i + 1)), meio, res);
+  return p;
+}
+function reguaPV(pv) {
+  const r = el('div', 'regua'); const m = el('i'); r.append(m);
+  const pct = (pv - PARAM.pvMin) / (PARAM.pvMax - PARAM.pvMin) * 100;
+  m.style.left = '50%'; requestAnimationFrame(() => requestAnimationFrame(() => m.style.left = pct + '%'));
+  const rot = el('div', 'regua-rot'); rot.append(el('span', null, '−2,5 · instável'), el('span', null, '0'), el('span', null, '+2,5 · estável'));
+  return [r, rot];
+}
+function composicao(pol, eco) {
+  const cp = PARAM.pesoPol * pol, ce = PARAM.pesoEco * eco;
+  const bar = el('div', 'compo'); const a = el('i'), b = el('i');
+  a.style.background = 'var(--s1)'; b.style.background = 'var(--s2)'; bar.append(a, b);
+  bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `Composição do índice: político ${nf(cp, 2)}, econômico ${nf(ce, 2)}, de 100`);
+  requestAnimationFrame(() => requestAnimationFrame(() => { a.style.width = cp + '%'; b.style.width = ce + '%'; }));
+  const leg = el('div', 'leg-c');
+  const item = (cor, txt, v) => { const s = el('span'); const i = el('i'); i.style.setProperty('--c', cor); s.append(i, txt + ' ', el('b', null, nf(v, 2))); return s; };
+  leg.append(item('var(--s1)', 'político × 0,6 =', cp), item('var(--s2)', 'econômico × 0,4 =', ce), el('span', null, 'escala de 0 a 100'));
+  return [bar, leg];
+}
+
+function quadroComparacao(pais, calc) {
+  const api = cacheIndices[pais]?.ok ? cacheIndices[pais].dados : null;
+  const d = el('div', 'confere-api');
+  if (!api) {
+    d.style.setProperty('--c', 'var(--eixo)');
+    d.append('Clique em ', el('b', null, 'Executar'), ' no topo do cartão para comparar esta conta com o que a API devolve.');
+  } else if (Math.abs(api.indiceRisco - calc.ind) < 0.005) {
+    d.style.setProperty('--c', 'var(--bom)');
+    d.append(el('b', null, '✓ Confere com a API: '), `ela devolve índice ${nf(api.indiceRisco, 2)} e fator ${nf(api.fatorAjuste, 4)}, o mesmo resultado da conta acima.`);
+  } else if (CANONICO[pais] && Math.abs(api.indiceRisco - CANONICO[pais].indice) < 0.005) {
+    d.style.setProperty('--c', 'var(--aviso)');
+    d.append(el('b', null, '! A API devolve outro valor, de propósito. '),
+      `Hoje ela responde ${nf(api.indiceRisco, 2)} (fator ${nf(api.fatorAjuste, 4)}), que é o exemplo canônico do documento de requisitos: 100 USD × 5,4210 × 0,9850 = 533,97 BRL. O seed do ambiente local grava esse valor com a data de hoje para o exemplo sair igual ao documento. A conta acima (${nf(calc.ind, 2)}, fator ${nf(calc.fator, 4)}) é a que o worker fez com os dados reais. Ela também está na base, com referência ${CANONICO[pais].refCalculado}, mas o valor do seed vence por ser mais recente.`);
+  } else {
+    d.style.setProperty('--c', 'var(--aviso)');
+    d.append(el('b', null, '! Diferente da API: '), `ela devolve ${nf(api.indiceRisco, 2)}. Os insumos desta página foram copiados da base em 10/12/2026 e podem ter mudado.`);
+  }
+  return d;
+}
+
+function simulador(ins) {
+  const box = el('div');
+  const tit = el('div', 'subtit', 'Simule '); tit.append(el('span', null, 'mexa nos insumos e veja o índice e o fator mudarem; nada é gravado'));
+  let pv = ins.pv, infl = ins.infl;
+  const faixa = (rot, min, max, passoR, val, fmt, aoMudar) => {
+    const l = el('label'); const topo = el('span'); const out = el('output', null, fmt(val));
+    topo.append(rot, out);
+    const r = el('input'); Object.assign(r, { type: 'range', min, max, step: passoR, value: val });
+    r.addEventListener('input', () => { out.textContent = fmt(+r.value); aoMudar(+r.value); });
+    l.append(topo, r); return { l, r, out };
+  };
+  const res = el('div', 'simula-res');
+  const atualizar = () => {
+    const c = calcularIndice(pv, infl);
+    const kpi = (rot, val, sub) => { const e = el('div', 'kpi'); e.append(el('span', null, rot), el('b', null, val)); if (sub) e.append(el('em', null, sub)); return e; };
+    res.replaceChildren(
+      kpi('Risco político', nf(c.pol, 2), '60% do índice'),
+      kpi('Risco econômico', nf(c.eco, 2), '40% do índice'),
+      kpi('Índice', nf(c.ind, 2), 'de 0 a 100'),
+      kpi('Fator', nf(c.fator, 4), `−${nf((1 - c.fator) * 100, 2)}% no valor`),
+    );
+  };
+  const fPv = faixa('Estabilidade política (PV)', -2.5, 2.5, 0.01, pv, v => nf(v, 2).replace('-', '−'), v => { pv = v; atualizar(); });
+  const fIn = faixa('Inflação anual (%)', 0, 60, 0.1, infl, v => nf(v, 1) + '%', v => { infl = v; atualizar(); });
+  const volta = el('button', 'btn peq', 'Voltar aos dados reais'); volta.type = 'button';
+  volta.addEventListener('click', () => {
+    pv = ins.pv; infl = ins.infl; fPv.r.value = pv; fIn.r.value = infl;
+    fPv.out.textContent = nf(pv, 2).replace('-', '−'); fIn.out.textContent = nf(infl, 1) + '%'; atualizar();
+  });
+  const s = el('div', 'simula'); s.append(fPv.l, fIn.l, volta);
+  atualizar();
+  box.append(tit, s, res);
+  return box;
+}
+
+function blocoPorque() {
+  const d = el('details', 'porque');
+  d.append(el('summary', null, 'Por que a conta é assim?'));
+  const ul = el('ul');
+  const li = (forte, resto) => { const i = el('li'); i.append(el('b', null, forte), ' ' + resto); ul.append(i); };
+  li('É um desconto de risco-país.', 'Depois do câmbio, o valor é multiplicado pelo fator: valor convertido = valor × taxa × fator. Quanto mais arriscado o país de destino, menor o valor recebido, com desconto máximo de 5% (índice 100 dá fator 0,95; índice 0 dá fator 1).');
+  li('Dois componentes.', 'Só o risco político ignoraria crises econômicas, como hiperinflação (o exemplo da Argentina está no ADR 0005). Por isso a inflação entra como segundo componente.');
+  li('Estabilidade política do Banco Mundial.', 'É o indicador WGI "Political Stability and Absence of Violence/Terrorism": público, gratuito e comparável entre países. Índices comerciais de risco-país foram descartados por serem pagos e de licença restritiva (ADR 0005).');
+  li('Escala de −2,5 a +2,5 virando 0 a 100.', 'A conta (2,5 − PV) ÷ 5 × 100 leva +2,5 (muito estável) a risco 0 e −2,5 (muito instável) a risco 100. Como a escala do WGI é centrada em zero, a maioria dos países fica com risco político perto de 50, e esse componente domina o índice (ADR 0005).');
+  li('Inflação dividida por 50.', 'Com 50% ao ano ou mais, o risco econômico chega ao máximo (100). Inflações comuns, de 2% a 5%, dão risco econômico entre 4 e 10.');
+  li('Pesos e limites são configuração.', 'Os pesos 60/40, o limite de 50% de inflação e o desconto máximo de 5% são a decisão padrão da seção 5.1 da especificação e ficam em ajuste-geopolitico.* no application.yml: dá para mudar sem alterar código.');
+  li('O fator é o do país de destino.', 'É o padrão, mas é configurável: também dá para usar o país de origem ou o menor dos dois fatores (ADR 0006).');
+  li('Zona do euro.', 'O índice da zona do euro é a média dos 5 maiores PIBs do euro (Alemanha, França, Itália, Espanha e Países Baixos), ponderada pelo PIB (ADR 0008).');
+  li('Limitações.', 'Os insumos são anuais e chegam com atraso (risco R03 do registro de riscos), e o índice é uma decisão do projeto, não uma metodologia oficial (risco R05).');
+  d.append(ul);
+  return d;
+}
+
+function renderConta() {
+  const pais = $('#gi-pais').value, alvo = $('#gi-conta');
+  const box = el('div');
+  box.append(el('h3', null, `Como o fator é calculado · ${nomePais(pais)}`),
+    el('p', 'sub', 'A página refaz aqui a mesma conta do worker, com os mesmos insumos e parâmetros. Esta parte não faz nenhuma requisição.'));
+  const passos = el('div', 'passos');
+  let calc;
+  if (pais === 'EU') {
+    const linhas = Object.entries(MEMBROS_EU).map(([p, nome]) => ({ p, nome, ...INSUMOS[p], c: calcularIndice(INSUMOS[p].pv, INSUMOS[p].infl) }));
+    const somaPib = linhas.reduce((s, x) => s + x.pib, 0);
+    const ind = arredMeioPar(linhas.reduce((s, x) => s + x.c.ind * x.pib, 0) / somaPib, 2);
+    calc = { ind, fator: arredMeioPar(1 - ind / 100 * PARAM.ajusteMax, 4) };
+    const t = el('table', 'membros');
+    const th = el('tr'); ['Membro', 'Estabilidade (PV)', 'Inflação', 'Índice', 'PIB (US$)', 'Peso'].forEach(h => th.append(el('th', null, h)));
+    const tb = el('tbody');
+    linhas.forEach(x => {
+      const tr = el('tr');
+      [x.nome, nf(x.pv, 4).replace('-', '−'), nf(x.infl, 2) + '%', nf(x.c.ind, 2), compacto(x.pib), nf(x.pib / somaPib * 100, 1) + '%'].forEach(v => tr.append(el('td', null, v)));
+      tb.append(tr);
+    });
+    const tf = el('tfoot'); const trf = el('tr');
+    ['Zona do euro (média ponderada)', '', '', nf(ind, 2), compacto(somaPib), '100%'].forEach(v => trf.append(el('td', null, v)));
+    tf.append(trf);
+    const thead = el('thead'); thead.append(th); t.append(thead, tb, tf);
+    passos.append(
+      passo(0, 'Índice de cada membro', 'Cada um dos 5 maiores PIBs do euro passa pela mesma conta dos outros países: 60% risco político + 40% risco econômico.', 'índice = 0,6 × risco político + 0,4 × risco econômico', `${linhas.length}`, 'países'),
+      passo(1, 'Média ponderada pelo PIB', 'Quem tem economia maior pesa mais. A Alemanha sozinha responde por mais de um terço do peso.', 'Σ (índice × PIB) ÷ Σ PIB', nf(ind, 2), 'índice do euro'),
+      passo(2, 'Fator de ajuste', 'Desconto proporcional ao risco, de no máximo 5%.', `1 − ${nf(ind, 2)} ÷ 100 × 0,05`, nf(calc.fator, 4), `−${nf((1 - calc.fator) * 100, 2)}% no valor`),
+    );
+    box.append(t, passos, quadroComparacao(pais, calc), blocoPorque());
+  } else {
+    const ins = INSUMOS[pais];
+    if (!ins) { alvo.replaceChildren(); return; }
+    calc = calcularIndice(ins.pv, ins.infl);
+    passos.append(
+      passo(0, 'Risco político', `Estabilidade política do país pelo Banco Mundial (WGI, 2025): ${nf(ins.pv, 4).replace('-', '−')}, numa escala de −2,5 (instável) a +2,5 (estável). Quanto mais estável, menor o risco.`,
+        `(2,5 − ${comSinal(ins.pv, 4)}) ÷ 5 × 100`, nf(calc.pol, 2), 'de 0 a 100', reguaPV(ins.pv)),
+      passo(1, 'Risco econômico', `Inflação de ${nf(ins.infl, 2)}% (${ins.fonte}, ${ins.ref}). Com 50% ao ano ou mais, o risco econômico chega ao máximo.`,
+        `${nf(ins.infl, 2)} ÷ 50 × 100`, nf(calc.eco, 2), 'de 0 a 100'),
+      passo(2, 'Índice de risco', 'Média ponderada dos dois riscos: 60% político e 40% econômico.',
+        `0,6 × ${nf(calc.pol, 2)} + 0,4 × ${nf(calc.eco, 2)}`, nf(calc.ind, 2), 'de 0 a 100', composicao(calc.pol, calc.eco)),
+      passo(3, 'Fator de ajuste', 'Desconto proporcional ao risco, de no máximo 5%: índice 0 dá fator 1 (sem desconto) e índice 100 dá 0,95.',
+        `1 − ${nf(calc.ind, 2)} ÷ 100 × 0,05`, nf(calc.fator, 4), `−${nf((1 - calc.fator) * 100, 2)}% no valor`),
+    );
+    box.append(passos, quadroComparacao(pais, calc), simulador(ins), blocoPorque());
+  }
+  alvo.replaceChildren(box);
+}
+
+// =====================================================================
+// 7. Segurança e erros
+// =====================================================================
+const CENARIOS = [
+  { titulo: 'Sem chave de API', metodo: 'GET', caminho: () => '/api/v1/moedas', esperado: 401, op: { semChave: true } },
+  { titulo: 'Chave de API inválida', metodo: 'GET', caminho: () => '/api/v1/moedas', esperado: 401, op: { chave: 'chave-errada' } },
+  { titulo: 'Moeda não suportada', metodo: 'GET', caminho: () => '/api/v1/cotacoes/XXX/BRL', esperado: 404 },
+  { titulo: 'Valor negativo na conversão', metodo: 'POST', caminho: () => '/api/v1/conversoes', esperado: 400, op: { corpo: { moedaOrigem: 'USD', moedaDestino: 'BRL', valor: -5, aplicarAjusteGeopolitico: true } } },
+  { titulo: 'Período invertido no histórico', metodo: 'GET', caminho: () => `/api/v1/cotacoes/USD/BRL/historico?dataInicio=${diasAtras(0)}&dataFim=${diasAtras(30)}`, esperado: 400 },
+  { titulo: 'País não cadastrado', metodo: 'GET', caminho: () => '/api/v1/indicadores/AR', esperado: 404 },
+];
+const rodarCenario = [];
+CENARIOS.forEach((cn, i) => {
+  const box = el('div', 'cenario');
+  const t = el('div', 't'); const bt = el('button', 'btn peq', 'Testar'); bt.type = 'button';
+  t.append(el('span', null, cn.titulo), bt);
+  const cod = el('code', null, `${cn.metodo} ${cn.caminho()}${cn.op?.semChave ? '  (sem X-API-Key)' : cn.op?.chave ? '  (X-API-Key: ' + cn.op.chave + ')' : ''}`);
+  const res = el('div', 'res'); res.append(`esperado: ${cn.esperado} ${STATUS_TXT[cn.esperado]}`);
+  const msg = el('div', 'msg');
+  box.append(t, cod, res, msg);
+  $('#cenarios').append(box);
+  rodarCenario[i] = async () => {
+    bt.disabled = true;
+    const r = await chamar(cn.metodo, cn.caminho(), cn.op || {});
+    const bate = r.status === cn.esperado;
+    res.replaceChildren(pill(r.status, r.ms + ' ms'), el('span', 'confere', bate ? '✓ como esperado' : `✕ esperado ${cn.esperado}`));
+    msg.textContent = r.dados?.mensagem ? `"${r.dados.mensagem}"` : '';
+    bt.disabled = false;
+  };
+  bt.addEventListener('click', rodarCenario[i]);
+});
+
+const CABECALHOS = [
+  ['X-Content-Type-Options', 'impede o navegador de adivinhar o tipo do conteúdo'],
+  ['X-Frame-Options', 'bloqueia a resposta dentro de iframes (clickjacking)'],
+  ['Strict-Transport-Security', 'obriga HTTPS nas próximas visitas (HSTS)'],
+  ['Content-Security-Policy', 'não deixa a resposta carregar nada externo'],
+  ['Referrer-Policy', 'não repassa a URL de origem'],
+  ['Permissions-Policy', 'desliga geolocalização, câmera e microfone'],
+  ['Cross-Origin-Resource-Policy', 'só a mesma origem lê a resposta'],
+  ['Cache-Control', 'respostas da API não ficam em cache'],
+  ['X-Trace-Id', 'identificador para achar a requisição nos logs'],
+];
+async function verificarCabecalhos() {
+  const r = await chamar('GET', '/api/v1/moedas');
+  const g = el('div', 'cabecalhos');
+  CABECALHOS.forEach(([nome, papel], i) => {
+    const v = r.headers?.get(nome);
+    const b = el('div', 'cabecalho'); b.style.setProperty('--i', i);
+    const h = el('div', 'h'); h.append(el('i', null, v ? '✓' : '✕'), nome);
+    b.append(h, el('div', 'val', v || 'ausente'), el('div', 'p', papel));
+    g.append(b);
+  });
+  $('#cabecalhos').replaceChildren(g);
+}
+$('#bt-cab').addEventListener('click', verificarCabecalhos);
+
+const N_RAJADA = 300;
+function montarGotas() { $('#rajada').replaceChildren(...Array.from({ length: N_RAJADA }, () => el('i', 'gota'))); $('#rajada-leg').replaceChildren(); }
+async function disparar() {
+  const bt = $('#bt-rajada'); bt.disabled = true;
+  montarGotas();
+  const gotas = $$('.gota', $('#rajada'));
+  const cont = { 200: 0, 429: 0, outro: 0 }; let retry = null, soma = 0;
+  const t0 = performance.now();
+  await Promise.all(gotas.map(async g => {
+    const r = await chamar('GET', '/api/v1/moedas', { silencioso: true });
+    contabilizar(r, false); soma += r.ms;
+    if (r.status === 200) { cont[200]++; g.className = 'gota ok'; }
+    else if (r.status === 429) { cont[429]++; g.className = 'gota lim'; retry = r.headers?.get('Retry-After') || retry; }
+    else { cont.outro++; g.className = 'gota err'; }
+    g.title = r.status + ' ' + (STATUS_TXT[r.status] || '');
+  }));
+  const total = Math.round(performance.now() - t0);
+  atualizarKpis();
+  const leg = $('#rajada-leg');
+  const item = (cls, ic, txt, n) => { const s = el('span'); const i = el('i'); i.style.setProperty('--c', `var(--${cls})`); s.append(i, `${ic} ${txt}: `, el('b', null, n)); return s; };
+  leg.replaceChildren(item('bom', '✓', '200 OK', cont[200]), item('aviso', '!', '429 Too Many Requests', cont[429]));
+  if (cont.outro) leg.append(item('critico', '✕', 'outros erros', cont.outro));
+  leg.append(el('span', null, `${N_RAJADA} requisições em ${total} ms${retry ? ` · Retry-After: ${retry} s` : ''}`));
+  const det = [pill(200, `${cont[200]}×`)];
+  if (cont[429]) det.push(pill(429, `${cont[429]}×`));
+  if (cont.outro) det.push(el('span', null, `${cont.outro} outros`));
+  itemLog('GET', `${N_RAJADA}× /api/v1/moedas (rajada)`, det);
+  bt.disabled = false;
+}
+$('#bt-rajada').addEventListener('click', disparar);
+montarGotas();
+
+definirCartao('c-seguranca', async () => {
+  for (const f of rodarCenario) { await f(); await esperar(220); }
+  await verificarCabecalhos();
+  await esperar(1500); // deixa o balde do limite reencher antes da rajada
+  await disparar();
+});
+
+// =====================================================================
+// Topo: saúde, tema, executar tudo
+// =====================================================================
+async function checarSaude() {
+  const s = $('#saude');
+  try {
+    const r = await fetch('/actuator/health', { cache: 'no-store' });
+    const d = await r.json();
+    const up = r.ok && d.status === 'UP';
+    s.className = 'saude ' + (up ? 'on' : 'off'); $('span', s).textContent = up ? 'API online' : 'API com problema (' + (d.status || r.status) + ')';
+  } catch { s.className = 'saude off'; $('span', s).textContent = 'API fora do ar'; }
+}
+checarSaude(); setInterval(checarSaude, 5000);
+
+const temaSalvo = localStorage.getItem('tema-demo');
+if (temaSalvo) document.documentElement.dataset.theme = temaSalvo;
+$('#tema').addEventListener('click', () => {
+  const escuro = document.documentElement.dataset.theme
+    ? document.documentElement.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = escuro ? 'light' : 'dark';
+  localStorage.setItem('tema-demo', document.documentElement.dataset.theme);
+});
+
+const ORDEM = ['c-conversao', 'c-moedas', 'c-cotacao', 'c-historico', 'c-indicadores', 'c-indices', 'c-seguranca'];
+$('#tudo').addEventListener('click', async () => {
+  const bt = $('#tudo'); bt.disabled = true;
+  for (let i = 0; i < ORDEM.length; i++) {
+    const c = $('#' + ORDEM[i]);
+    bt.textContent = `Executando ${i + 1}/${ORDEM.length}…`;
+    $('#progresso').style.width = (i / ORDEM.length * 100) + '%';
+    c.scrollIntoView({ behavior: calmo ? 'auto' : 'smooth', block: 'start' });
+    c.classList.add('destaque');
+    await esperar(450);
+    await execucoes[ORDEM[i]]();
+    await esperar(ORDEM[i] === 'c-seguranca' ? 600 : 1400);
+    c.classList.remove('destaque');
+  }
+  $('#progresso').style.width = '100%';
+  setTimeout(() => $('#progresso').style.width = '0', 900);
+  bt.textContent = '▶ Executar todas as rotas'; bt.disabled = false;
+  window.scrollTo({ top: 0, behavior: calmo ? 'auto' : 'smooth' });
+});
+
+$('#limpar').addEventListener('click', () => {
+  Object.assign(stats, { total: 0, ok: 0, erro: 0, somaMs: 0, nMs: 0 }); atualizarKpis();
+  $('#log').replaceChildren(el('li', 'vazio-log', 'As chamadas feitas pela página aparecem aqui.'));
+});
+
+// ---------- início ----------
+function aplicarPreset(dias) {
+  $('#hs-inicio').value = diasAtras(dias); $('#hs-fim').value = diasAtras(0);
+  $$('.presets button').forEach(b => b.classList.toggle('ativo', b.dataset.dias === String(dias)));
+  atualizarRotas();
+}
+$$('.presets button').forEach(b => b.addEventListener('click', () => aplicarPreset(+b.dataset.dias)));
+['#hs-inicio', '#hs-fim'].forEach(s => $(s).addEventListener('input', () => { $$('.presets button').forEach(b => b.classList.remove('ativo')); atualizarRotas(); }));
+ligarTroca('#cv-troca', '#cv-origem', '#cv-destino');
+ligarTroca('#ct-troca', '#ct-base', '#ct-destino');
+ligarTroca('#hs-troca', '#hs-base', '#hs-destino');
+$$('select, #cv-valor, #cv-ajuste').forEach(e => e.addEventListener('input', atualizarRotas));
+preencherSelects();
+aplicarPreset(30);
+renderConta();
+</script>
+</body>
+</html>

@@ -8,9 +8,11 @@ API REST que converte valores entre moedas com cotações do BCB e do BCE e apli
 ## Subir localmente
 ```bash
 make up      # postgres, redis, wiremock (fontes simuladas), migração, seed de 90 dias, api e worker
-make down    # derruba e apaga os dados
+make demo    # página de demonstração das rotas (depois do make up)
+make down    # derruba (inclusive a demo) e apaga os dados
 ```
 API em `http://localhost:8080`, Swagger UI em `http://localhost:8080/swagger-ui/index.html`.
+Página de demonstração em `http://localhost:8090`: chama as 6 rotas e mostra cada resposta, explica passo a passo como o fator geopolítico é calculado e testa autenticação, erros, cabeçalhos de segurança e limite de requisições (`demo/`).
 Chave local de exemplo: **`chave-local-de-exemplo`** (o `.env` guarda só o hash SHA-256).
 
 ## Exemplos (curl)
@@ -36,4 +38,4 @@ curl localhost:8080/api/v1/indices-geopoliticos/BR -H "$K"
 | `make plan AMBIENTE=prod` | `terraform plan` (precisa de credenciais AWS) |
 
 ## Estrutura
-`api-spec/` contrato OpenAPI · `modulos/` (dominio, conectores, api, worker) · `db/` migrations e seed · `infra/` Terraform · `testes-carga/` k6 · `docs/` gestão, arquitetura, ADRs, testes, guia do desenvolvedor.
+`api-spec/` contrato OpenAPI · `modulos/` (dominio, conectores, api, worker) · `db/` migrations e seed · `infra/` Terraform · `testes-carga/` k6 · `demo/` página de demonstração · `docs/` gestão, arquitetura, ADRs, testes, guia do desenvolvedor.
